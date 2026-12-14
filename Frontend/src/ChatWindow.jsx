@@ -1,18 +1,23 @@
 import "./ChatWindow.css";
 import Chat from "./Chat.jsx";
 import { MyContext } from "./MyContext.jsx";
-import { useContext, useState } from "react";
+import { useContext, useState, useEffect } from "react";
 import {ScaleLoader} from "react-spinners";
 
-import {sendMessage, listThreads} from "./api";
+import {sendMessage, listThreads, serviceStatus} from "./api";
 
 function ChatWindow() {
     const {prompt, setPrompt, setReply, currThreadId, prevChats, setPrevChats, setNewChat,
         loading, setLoading, error, setError, setAllThreads} = useContext(MyContext);
     const [isOpen, setIsOpen] = useState(false);
+    const [offline, setOffline] = useState(false);
+    useEffect(() => {
+        serviceStatus().then(status => setOffline(status.chatEnabled === false))
+            .catch(() => setError("Could not reach the server. Please reload."));
+    }, [setError]);
 
     const getReply = async () => {
-        if (loading || !prompt.trim()) return;
+        if (offline || loading || !prompt.trim()) return;
         setLoading(true);
         setError("");
         try {
@@ -56,6 +61,7 @@ function ChatWindow() {
             
             <div className="chatInput">
                 {error && <p role="alert">{error}</p>}
+                {offline ? <p role="status">Chat is temporarily unavailable. Please reload later.</p> :
                 <div className="inputBox">
                     <input disabled={loading} maxLength={3000} placeholder="Ask anything"
                         value={prompt}
@@ -65,7 +71,7 @@ function ChatWindow() {
                            
                     </input>
                     <div id="submit" onClick={getReply}><i className="fa-solid fa-paper-plane"></i></div>
-                </div>
+                </div>}
                 <p className="info">
                     SigmaGPT can make mistakes. Check important info. See Cookie Preferences.
                 </p>

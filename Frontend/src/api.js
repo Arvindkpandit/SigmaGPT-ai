@@ -15,10 +15,17 @@ async function request(path, options = {}) {
     return data;
 }
 
-let historyMode;
+let status;
+export function serviceStatus() {
+    status ??= request("health").catch(error => {
+        status = undefined;
+        throw error;
+    });
+    return status;
+}
+
 async function browserHistory() {
-    historyMode ??= (await request("health")).history;
-    return historyMode === "browser";
+    return (await serviceStatus()).history === "browser";
 }
 
 const read = () => JSON.parse(sessionStorage.getItem("sigma-chats") || "[]");

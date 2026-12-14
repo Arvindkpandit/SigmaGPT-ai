@@ -12,9 +12,6 @@ app.use(express.json({limit: "24kb"}));
 app.use("/api", chatRoutes);
 app.use(express.static(fileURLToPath(new URL("../Frontend/dist/", import.meta.url))));
 
-if (!process.env.GROQ_API_KEY && !process.env.OPENAI_API_KEY?.startsWith("gsk_")) {
-    throw new Error("Set GROQ_API_KEY before starting SigmaGPT.");
-}
 if (process.env.HISTORY_MODE !== "browser") {
     try {
         await mongoose.connect(process.env.MONGODB_URI, {serverSelectionTimeoutMS: 8000});

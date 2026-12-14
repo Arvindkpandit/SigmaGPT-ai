@@ -2,7 +2,7 @@ import express from "express";
 import { createHash } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import Thread from "../models/Thread.js";
-import getReply from "../utils/openai.js";
+import getReply, { chatEnabled } from "../utils/openai.js";
 
 const router = express.Router();
 const browser = process.env.HISTORY_MODE === "browser";
@@ -10,7 +10,7 @@ const limits = {
     windowMs: 60000,
     message: {error: "Message limit reached. Try again in a minute."}
 };
-router.get("/health", (req, res) => res.json({history: browser ? "browser" : "mongo"}));
+router.get("/health", (req, res) => res.json({history: browser ? "browser" : "mongo", chatEnabled}));
 router.use(rateLimit({...limits, limit: 90}));
 router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -42,6 +42,7 @@ if (!browser) {
 router.post("/chat", rateLimit({...limits, limit: 6}),
     rateLimit({...limits, limit: 30, keyGenerator: () => "global"}),
     async (req, res) => {
+        if (!chatEnabled) return res.status(503).json({error: "Chat is temporarily unavailable."});
         const {threadId, message} = req.body || {};
         if (typeof threadId !== "string" || !/^[a-f0-9-]{36}$/.test(threadId) ||
             typeof message !== "string" || !message.trim() || message.length > 3000) {
