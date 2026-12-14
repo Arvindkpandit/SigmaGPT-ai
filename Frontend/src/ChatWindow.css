@@ -27,9 +27,7 @@ textarea {
     font-size: 16px;
     max-height: min(160px, 24dvh);
 }
-.tools { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
-.tools span { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); font-weight: 500; }
-.tools i { width: 7px; height: 7px; border-radius: 50%; background: #20ac88; }
+.tools { display: flex; justify-content: flex-end; margin-top: 18px; }
 .tools button { width: 40px; height: 40px; border-radius: 50%; color: #fff; background: var(--action); }
 .tools button:disabled { opacity: .65; }
 .suggestions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; }

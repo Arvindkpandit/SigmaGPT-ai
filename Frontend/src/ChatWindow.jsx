@@ -87,7 +87,6 @@ export default function ChatWindow({dark, toggleTheme}) {
                             }
                         }} />
                     <div className="tools">
-                        <span><i /> Groq</span>
                         <button title="Send message" aria-label="Send message" disabled={loading || !prompt.trim()}><ArrowUp size={22} /></button>
                     </div>
                 </form>}
