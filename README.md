@@ -97,4 +97,4 @@ If the page says **Chat is temporarily unavailable**, confirm that the service h
 
 ## Credits
 
-Adapted by [Arvind](https://github.com/Arvindkpandit) from [Apna College's SigmaGPT](https://github.com/apna-college/SigmaGPT). This version integrates Groq, adds browser-based history and request limits, and packages the frontend and API for a single Render deployment.
+Made by [Arvind Pandit](https://github.com/Arvindkpandit)  This version integrates Groq, adds browser-based history and request limits, and packages the frontend and API for a single Render deployment.
