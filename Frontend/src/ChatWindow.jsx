@@ -1,58 +1,33 @@
 import "./ChatWindow.css";
 import Chat from "./Chat.jsx";
 import { MyContext } from "./MyContext.jsx";
-import { useContext, useState, useEffect } from "react";
+import { useContext, useState } from "react";
 import {ScaleLoader} from "react-spinners";
 
+import {sendMessage, listThreads} from "./api";
+
 function ChatWindow() {
-    const {prompt, setPrompt, reply, setReply, currThreadId, setPrevChats, setNewChat} = useContext(MyContext);
-    const [loading, setLoading] = useState(false);
+    const {prompt, setPrompt, setReply, currThreadId, prevChats, setPrevChats, setNewChat,
+        loading, setLoading, error, setError, setAllThreads} = useContext(MyContext);
     const [isOpen, setIsOpen] = useState(false);
 
     const getReply = async () => {
+        if (loading || !prompt.trim()) return;
         setLoading(true);
-        setNewChat(false);
-
-        console.log("message ", prompt, " threadId ", currThreadId);
-        const options = {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                message: prompt,
-                threadId: currThreadId
-            })
-        };
-
+        setError("");
         try {
-            const response = await fetch("http://localhost:8080/api/chat", options);
-            const res = await response.json();
-            console.log(res);
-            setReply(res.reply);
-        } catch(err) {
-            console.log(err);
+            const {messages, reply} = await sendMessage(currThreadId, prompt.trim(), prevChats);
+            setPrevChats(messages);
+            setReply(reply);
+            setNewChat(false);
+            setPrompt("");
+            setAllThreads(await listThreads());
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
-    }
-
-    //Append new chat to prevChats
-    useEffect(() => {
-        if(prompt && reply) {
-            setPrevChats(prevChats => (
-                [...prevChats, {
-                    role: "user",
-                    content: prompt
-                },{
-                    role: "assistant",
-                    content: reply
-                }]
-            ));
-        }
-
-        setPrompt("");
-    }, [reply]);
-
+    };
 
     const handleProfileClick = () => {
         setIsOpen(!isOpen);
@@ -69,9 +44,9 @@ function ChatWindow() {
             {
                 isOpen && 
                 <div className="dropDown">
-                    <div className="dropDownItem"><i class="fa-solid fa-gear"></i> Settings</div>
-                    <div className="dropDownItem"><i class="fa-solid fa-cloud-arrow-up"></i> Upgrade plan</div>
-                    <div className="dropDownItem"><i class="fa-solid fa-arrow-right-from-bracket"></i> Log out</div>
+                    <div className="dropDownItem"><i className="fa-solid fa-gear"></i> Settings</div>
+                    <div className="dropDownItem"><i className="fa-solid fa-cloud-arrow-up"></i> Upgrade plan</div>
+                    <div className="dropDownItem" onClick={() => { window.location.href = "/"; }}><i className="fa-solid fa-arrow-right-from-bracket"></i> Log out</div>
                 </div>
             }
             <Chat></Chat>
@@ -80,8 +55,9 @@ function ChatWindow() {
             </ScaleLoader>
             
             <div className="chatInput">
+                {error && <p role="alert">{error}</p>}
                 <div className="inputBox">
-                    <input placeholder="Ask anything"
+                    <input disabled={loading} maxLength={3000} placeholder="Ask anything"
                         value={prompt}
                         onChange={(e) => setPrompt(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter'? getReply() : ''}

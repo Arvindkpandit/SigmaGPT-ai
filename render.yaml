@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: sigmagpt-ai
+    runtime: node
+    plan: free
+    buildCommand: npm ci --prefix Backend && npm ci --include=dev --prefix Frontend && npm run build --prefix Frontend
+    startCommand: npm start --prefix Backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HISTORY_MODE
+        value: browser
+      - key: GROQ_API_KEY
+        sync: false

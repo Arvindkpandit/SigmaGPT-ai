@@ -1,73 +1,68 @@
 import "./Sidebar.css";
 import { useContext, useEffect } from "react";
 import { MyContext } from "./MyContext.jsx";
-import {v1 as uuidv1} from "uuid";
+import {v4 as uuid} from "uuid";
+import logo from "./assets/blacklogo.png";
+import {listThreads, loadThread, removeThread} from "./api";
 
 function Sidebar() {
-    const {allThreads, setAllThreads, currThreadId, setNewChat, setPrompt, setReply, setCurrThreadId, setPrevChats} = useContext(MyContext);
-
-    const getAllThreads = async () => {
-        try {
-            const response = await fetch("http://localhost:8080/api/thread");
-            const res = await response.json();
-            const filteredData = res.map(thread => ({threadId: thread.threadId, title: thread.title}));
-            //console.log(filteredData);
-            setAllThreads(filteredData);
-        } catch(err) {
-            console.log(err);
-        }
-    };
+    const {loading, setLoading, setError, allThreads, setAllThreads, currThreadId, setNewChat, setPrompt, setReply, setCurrThreadId, setPrevChats} = useContext(MyContext);
 
     useEffect(() => {
-        getAllThreads();
-    }, [currThreadId])
-
+        let active = true;
+        listThreads().then(threads => {
+            if (active) setAllThreads(threads);
+        }).catch(() => {
+            if (active) setError("Could not load chat history.");
+        });
+        return () => { active = false; };
+    }, [setAllThreads, setError]);
 
     const createNewChat = () => {
+        if (loading) return;
+        setError("");
         setNewChat(true);
         setPrompt("");
         setReply(null);
-        setCurrThreadId(uuidv1());
+        setCurrThreadId(uuid());
         setPrevChats([]);
-    }
+    };
 
-    const changeThread = async (newThreadId) => {
-        setCurrThreadId(newThreadId);
-
+    const changeThread = async (id) => {
+        if (loading) return;
+        setLoading(true);
+        setError("");
         try {
-            const response = await fetch(`http://localhost:8080/api/thread/${newThreadId}`);
-            const res = await response.json();
-            console.log(res);
-            setPrevChats(res);
+            setPrevChats(await loadThread(id));
+            setCurrThreadId(id);
+            setPrompt("");
             setNewChat(false);
             setReply(null);
-        } catch(err) {
-            console.log(err);
+        } catch {
+            setError("Could not load this chat.");
+        } finally {
+            setLoading(false);
         }
-    }   
+    };
 
-    const deleteThread = async (threadId) => {
+    const deleteThread = async (id) => {
+        if (loading) return;
+        setLoading(true);
         try {
-            const response = await fetch(`http://localhost:8080/api/thread/${threadId}`, {method: "DELETE"});
-            const res = await response.json();
-            console.log(res);
-
-            //updated threads re-render
-            setAllThreads(prev => prev.filter(thread => thread.threadId !== threadId));
-
-            if(threadId === currThreadId) {
-                createNewChat();
-            }
-
-        } catch(err) {
-            console.log(err);
+            await removeThread(id);
+            setAllThreads(prev => prev.filter(thread => thread.threadId !== id));
+            if (id === currThreadId) createNewChat();
+        } catch {
+            setError("Could not delete this chat.");
+        } finally {
+            setLoading(false);
         }
-    }
+    };
 
     return (
         <section className="sidebar">
-            <button onClick={createNewChat}>
-                <img src="src/assets/blacklogo.png" alt="gpt logo" className="logo"></img>
+            <button aria-label="New chat" onClick={createNewChat}>
+                <img src={logo} alt="gpt logo" className="logo"></img>
                 <span><i className="fa-solid fa-pen-to-square"></i></span>
             </button>
 
@@ -76,7 +71,7 @@ function Sidebar() {
                 {
                     allThreads?.map((thread, idx) => (
                         <li key={idx} 
-                            onClick={(e) => changeThread(thread.threadId)}
+                            onClick={() => changeThread(thread.threadId)}
                             className={thread.threadId === currThreadId ? "highlighted": " "}
                         >
                             {thread.title}

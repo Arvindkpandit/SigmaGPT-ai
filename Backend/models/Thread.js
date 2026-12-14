@@ -17,6 +17,7 @@ const MessageSchema = new mongoose.Schema({
 });
 
 const ThreadSchema = new mongoose.Schema({
+    owner: {type: String, required: true, index: true},
     threadId: {
         type: String,
         required: true,

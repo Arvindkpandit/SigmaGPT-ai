@@ -1,107 +1,72 @@
 import express from "express";
+import { createHash } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
 import Thread from "../models/Thread.js";
-import getOpenAIAPIResponse from "../utils/openai.js";
+import getReply from "../utils/openai.js";
 
 const router = express.Router();
-
-//test
-router.post("/test", async(req, res) => {
-    try {
-        const thread = new Thread({
-            threadId: "abc",
-            title: "Testing New Thread2"
-        });
-
-        const response = await thread.save();
-        res.send(response);
-    } catch(err) {
-        console.log(err);
-        res.status(500).json({error: "Failed to save in DB"});
-    }
+const browser = process.env.HISTORY_MODE === "browser";
+const limits = {
+    windowMs: 60000,
+    message: {error: "Message limit reached. Try again in a minute."}
+};
+router.get("/health", (req, res) => res.json({history: browser ? "browser" : "mongo"}));
+router.use(rateLimit({...limits, limit: 90}));
+router.use((req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const token = req.get("X-Session");
+    if (!/^[a-f0-9-]{36}$/.test(token || "")) return res.sendStatus(401);
+    req.owner = createHash("sha256").update(token).digest("hex");
+    next();
 });
 
-//Get all threads
-router.get("/thread", async(req, res) => {
-    try {
-        const threads = await Thread.find({}).sort({updatedAt: -1});
-        //descending order of updatedAt...most recent data on top
+if (!browser) {
+    router.get("/thread", async (req, res) => {
+        const threads = await Thread.find({owner: req.owner}, "threadId title -_id")
+            .sort({updatedAt: -1}).limit(100);
         res.json(threads);
-    } catch(err) {
-        console.log(err);
-        res.status(500).json({error: "Failed to fetch threads"});
-    }
-});
+    });
 
-router.get("/thread/:threadId", async(req, res) => {
-    const {threadId} = req.params;
-
-    try {
-        const thread = await Thread.findOne({threadId});
-
-        if(!thread) {
-            res.status(404).json({error: "Thread not found"});
-        }
-
+    router.get("/thread/:threadId", async (req, res) => {
+        const thread = await Thread.findOne({owner: req.owner, threadId: req.params.threadId});
+        if (!thread) return res.sendStatus(404);
         res.json(thread.messages);
-    } catch(err) {
-        console.log(err);
-        res.status(500).json({error: "Failed to fetch chat"});
-    }
-});
+    });
 
-router.delete("/thread/:threadId", async (req, res) => {
-    const {threadId} = req.params;
+    router.delete("/thread/:threadId", async (req, res) => {
+        const result = await Thread.deleteOne({owner: req.owner, threadId: req.params.threadId});
+        res.sendStatus(result.deletedCount ? 204 : 404);
+    });
+}
 
-    try {
-        const deletedThread = await Thread.findOneAndDelete({threadId});
-
-        if(!deletedThread) {
-            res.status(404).json({error: "Thread not found"});
+router.post("/chat", rateLimit({...limits, limit: 6}),
+    rateLimit({...limits, limit: 30, keyGenerator: () => "global"}),
+    async (req, res) => {
+        const {threadId, message} = req.body || {};
+        if (typeof threadId !== "string" || !/^[a-f0-9-]{36}$/.test(threadId) ||
+            typeof message !== "string" || !message.trim() || message.length > 3000) {
+            return res.status(400).json({error: "Enter a message of up to 3000 characters."});
         }
-
-        res.status(200).json({success : "Thread deleted successfully"});
-
-    } catch(err) {
-        console.log(err);
-        res.status(500).json({error: "Failed to delete thread"});
-    }
-});
-
-router.post("/chat", async(req, res) => {
-    const {threadId, message} = req.body;
-
-    if(!threadId || !message) {
-        res.status(400).json({error: "missing required fields"});
-    }
-
-    try {
-        let thread = await Thread.findOne({threadId});
-
-        if(!thread) {
-            //create a new thread in Db
-            thread = new Thread({
-                threadId,
-                title: message,
-                messages: [{role: "user", content: message}]
-            });
-        } else {
-            thread.messages.push({role: "user", content: message});
+        let reply;
+        try {
+            reply = await getReply(message);
+        } catch (error) {
+            console.error("Chat request failed", error.message);
+            return res.status(502).json({error: "AI service unavailable. Please try again."});
         }
+        if (!browser) {
+            await Thread.updateOne({owner: req.owner, threadId}, {
+                $setOnInsert: {title: message.slice(0, 80)},
+                $set: {updatedAt: new Date()},
+                $push: {messages: {$each: [{role: "user", content: message}, {role: "assistant", content: reply}]}}
+            }, {upsert: true});
+        }
+        res.json({reply});
+    });
 
-        const assistantReply = await getOpenAIAPIResponse(message);
-
-        thread.messages.push({role: "assistant", content: assistantReply});
-        thread.updatedAt = new Date();
-
-        await thread.save();
-        res.json({reply: assistantReply});
-    } catch(err) {
-        console.log(err);
-        res.status(500).json({error: "something went wrong"});
-    }
+router.use((err, req, res, next) => {
+    console.error("History error", err.name);
+    res.status(500).json({error: "Could not access chat history."});
 });
-
-
-
 
 export default router;

@@ -1,55 +1,27 @@
-import express from "express";
 import "dotenv/config";
-import cors from "cors";
+import express from "express";
 import mongoose from "mongoose";
+import { fileURLToPath } from "node:url";
 import chatRoutes from "./routes/chat.js";
 
 const app = express();
-const PORT = 8080;
-
-app.use(express.json());
-app.use(cors());
-
+const port = Number(process.env.PORT || 8080);
+if (process.env.RENDER) app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(express.json({limit: "24kb"}));
 app.use("/api", chatRoutes);
+app.use(express.static(fileURLToPath(new URL("../Frontend/dist/", import.meta.url))));
 
-app.listen(PORT, () => {
-    console.log(`server running on ${PORT}`);
-    connectDB();
-});
-
-const connectDB = async() => {
+if (!process.env.GROQ_API_KEY && !process.env.OPENAI_API_KEY?.startsWith("gsk_")) {
+    throw new Error("Set GROQ_API_KEY before starting SigmaGPT.");
+}
+if (process.env.HISTORY_MODE !== "browser") {
     try {
-        await mongoose.connect(process.env.MONGODB_URI);
-        console.log("Connected with Database!");
-    } catch(err) {
-        console.log("Failed to connect with Db", err);
+        await mongoose.connect(process.env.MONGODB_URI, {serverSelectionTimeoutMS: 8000});
+    } catch (error) {
+        console.error("MongoDB connection failed", error.name, error.code);
+        process.exit(1);
     }
 }
-
-
-// app.post("/test", async (req, res) => {
-//     const options = {
-//         method: "POST",
-//         headers: {
-//             "Content-Type": "application/json",
-//             "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`
-//         },
-//         body: JSON.stringify({
-//             model: "gpt-4o-mini",
-//             messages: [{
-//                 role: "user",
-//                 content: req.body.message
-//             }]
-//         })
-//     };
-
-//     try {
-//         const response = await fetch("https://api.openai.com/v1/chat/completions", options);
-//         const data = await response.json();
-//         //console.log(data.choices[0].message.content); //reply
-//         res.send(data.choices[0].message.content);
-//     } catch(err) {
-//         console.log(err);
-//     }
-// });
+app.listen(port, "0.0.0.0", () => console.log(`SigmaGPT running on ${port}`));
 
