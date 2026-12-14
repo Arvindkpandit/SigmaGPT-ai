@@ -1,18 +1,54 @@
-# SigmaGPT
+<h1 align="center">SigmaGPT</h1>
 
-**[Try the live demo](https://sigmagpt-ai-1opw.onrender.com/)** | [Run locally](#run-locally) | [Deploy on Render](#deploy-on-render)
+<p align="center">
+  Ask a question, explore highlighted code examples, and revisit conversations from the sidebar.
+</p>
 
-SigmaGPT is a full-stack AI chat app built with React, Express, and the Groq API. Ask a question, read a formatted response, and use the sidebar to reopen or delete conversations.
+<p align="center">
+  <strong><a href="https://sigmagpt-ai-1opw.onrender.com/">Open live demo</a></strong>
+  &nbsp;&middot;&nbsp; <a href="#architecture">Architecture</a>
+  &nbsp;&middot;&nbsp; <a href="#run-locally">Run locally</a>
+  &nbsp;&middot;&nbsp; <a href="#api">API</a>
+  &nbsp;&middot;&nbsp; <a href="#deploy-on-render">Deploy</a>
+</p>
 
-Try asking **"Show me how binary search works in JavaScript, then trace it on a five-element array."** The response renders Markdown and highlights code blocks. The first visit may take about a minute while the free Render service wakes up.
+[![SigmaGPT showing a JavaScript string reversal function, its output, and two conversations in the sidebar](docs/screenshots/conversation.jpg)](https://sigmagpt-ai-1opw.onrender.com/)
 
-## How it works
+<details>
+<summary>View the new-chat screen</summary>
 
-- **Frontend** uses React and Vite. React Markdown and rehype-highlight render replies with syntax highlighting.
-- **Backend** uses Node.js and Express to validate messages, limit requests, and call Groq without exposing the API key to the browser.
-- **History** stays in the current tab for the public demo. A self-hosted instance can use MongoDB and Mongoose for persistent storage.
+![A fresh SigmaGPT session with an empty sidebar and the Ask anything input](docs/screenshots/new-chat.jpg)
 
-The app saves exchanges for you to revisit. Each request to Groq includes only the latest message, so include any context the model needs in your prompt.
+</details>
+
+Both screenshots come from the [live deployment](https://sigmagpt-ai-1opw.onrender.com/). After a period of inactivity, Render may take about a minute to start the service.
+
+## Architecture
+
+One Express service hosts the React build and handles API requests. The public demo stores chat history in the browser. A deployment configured for MongoDB stores it on the server instead.
+
+```mermaid
+flowchart LR
+    UI["React chat"] <-->|"POST /api/chat"| API["Express API"]
+    API <-->|"Prompt and reply"| AI["Groq"]
+    UI <-->|"Demo history"| TAB[("Tab storage")]
+    API <-->|"Optional history"| DB[("MongoDB")]
+    classDef client fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef server fill:#ccfbf1,stroke:#0d9488,color:#134e4a
+    classDef model fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+    class UI,TAB client
+    class API,DB server
+    class AI model
+```
+
+| Layer | Implementation |
+| --- | --- |
+| [Chat interface](Frontend/src/Chat.jsx) | React and Vite display replies with Markdown formatting and syntax highlighting. |
+| [Request handling](Backend/routes/chat.js) | Express validates each message and limits requests before calling the model. |
+| [Model access](Backend/utils/openai.js) | Node.js sends the latest prompt to Groq and keeps the API key on the server. |
+| [Conversation history](Frontend/src/api.js) | The sidebar can reopen or delete threads from session storage or the MongoDB API. |
+
+**What the model sees:** Each request includes only the latest message. You can reopen earlier replies, but include any relevant context in your next prompt.
 
 ## Run locally
 
