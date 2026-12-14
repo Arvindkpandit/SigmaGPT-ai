@@ -11,9 +11,13 @@ h1 { margin: 10px 0 30px; font-size: 36px; font-weight: 620; line-height: 1.2; t
 .compose { width: min(var(--column), 100% - 2 * var(--edge)); margin: 8px auto 0; }
 .welcome .compose { margin-block: 0 auto; }
 form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
     border: 1px solid var(--line);
     border-radius: 22px;
-    padding: 18px 16px 12px 20px;
+    padding: 12px 12px 12px 20px;
     box-shadow: 0 5px 24px #18312b0c, 0 1px 4px #18312b0a;
     background: var(--bg);
 }
@@ -27,7 +31,7 @@ textarea {
     font-size: 16px;
     max-height: min(160px, 24dvh);
 }
-.tools { display: flex; justify-content: flex-end; margin-top: 18px; }
+.tools { display: flex; }
 .tools button { width: 40px; height: 40px; border-radius: 50%; color: #fff; background: var(--action); }
 .tools button:disabled { opacity: .65; }
 .suggestions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
@@ -42,8 +46,7 @@ small { text-align: center; color: var(--muted); font-size: 12px; padding: 12px 
     header { padding: 8px; gap: 4px; }
     h1 { font-size: 30px; margin-bottom: 24px; }
     .welcome { padding-block: 12px 32px; }
-    .tools { margin-top: 10px; }
-    form { padding: 15px 12px 10px 16px; border-radius: 18px; }
+    form { padding: 10px 10px 10px 16px; border-radius: 18px; }
     small { font-size: 11px; padding-inline: 8px; }
 }
 @media (max-width: 540px) {
@@ -54,5 +57,4 @@ small { text-align: center; color: var(--muted); font-size: 12px; padding: 12px 
     .flight, small, .suggestions { display: none; }
     .welcome { padding-block: 0; }
     h1 { font-size: 22px; margin: 8px 0; }
-    .tools { margin-top: 2px; }
 }
